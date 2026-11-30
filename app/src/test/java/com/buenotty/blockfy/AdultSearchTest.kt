@@ -161,4 +161,36 @@ class AdultSearchTest {
         assertFalse(AdultContentDetector.isIncognitoMarker(null, null, "Nova guia anônima"))
         assertTrue(AdultContentDetector.ALWAYS_PRIVATE_BROWSERS.all { it in AdultContentDetector.BROWSER_PACKAGES })
     }
+
+    @Test
+    fun normalChromeStartPageIsNeverReadAsIncognito() {
+        // Ids and texts dumped from Chrome 1.16.1 device: the start page of a NORMAL tab offers private tabs.
+        assertFalse(AdultContentDetector.isIncognitoMarker("com.android.chrome:id/incognito_button", "Nova guia an\u00f4nima"))
+        assertFalse(AdultContentDetector.isIncognitoMarker("com.android.chrome:id/incognito_button_icon", null))
+        assertFalse(AdultContentDetector.isIncognitoMarker("com.android.chrome:id/incognito_button_text", null, "Modo an\u00f4nimo"))
+        assertFalse(AdultContentDetector.isIncognitoMarker("com.android.chrome:id/tab_switcher_button", "Ver 50 guias"))
+    }
+
+    @Test
+    fun realChromeIncognitoStartPageIsRecognised() {
+        assertTrue(AdultContentDetector.isIncognitoMarker("com.android.chrome:id/new_tab_incognito_container", null))
+        assertTrue(AdultContentDetector.isIncognitoMarker("com.android.chrome:id/new_tab_incognito_title", null))
+        assertTrue(AdultContentDetector.isIncognitoMarker(null, null, "Voc\u00ea entrou no modo de navega\u00e7\u00e3o an\u00f4nima"))
+        assertTrue(AdultContentDetector.isIncognitoNotification(listOf("Guias an\u00f4nimas")))
+    }
+
+    @Test
+    fun catchesLeakWordsAndCompanionsTypedInPieces() {
+        listOf(
+            "nu de atriz", "vaz nu de", "vaz nudes", "vaz ados nu des", "va zados nudes", "vazad os nu", "nu vaz ado",
+            "vaz nu", "foto vaz", "vaz foto", "videos vaz", "famosa vaz", "atriz vaz", "pack vaz", "vazadas nu",
+            "nu a vaz", "google.com/search?q=vaz+nu+de", "google.com/search?q=atriz+vaz+ada"
+        ).forEach { assertTrue(it, AdultContentDetector.isAdultSearch(it)) }
+    }
+
+    @Test
+    fun leakWordAloneStaysAnOrdinarySearch() {
+        listOf("vaz", "gil vaz", "vaz de gas", "nubank", "nuvem de tags", "dados vazados do banco")
+            .forEach { assertFalse(it, AdultContentDetector.isAdultSearch(it)) }
+    }
 }

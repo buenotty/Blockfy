@@ -375,12 +375,15 @@ object AdultContentDetector {
 
     /** "Leaked" alone is news. Next to one of [LEAK_ADULT_TERMS] it is a hunt for intimate photos. */
     private val LEAK_TERMS = setOf(
-        "vazado", "vazados", "vazada", "vazadas", "vazou", "vazaram", "vazamento", "leak", "leaks", "leaked"
+        "vazado", "vazados", "vazada", "vazadas", "vazou", "vazaram", "vazamento", "leak", "leaks", "leaked",
+        "vaz", "vazad"
     )
     private val LEAK_ADULT_TERMS = setOf(
         "nude", "nudes", "nua", "nuas", "pelada", "peladas", "intimo", "intimos", "intima", "intimas",
         "sem roupa", "pack", "packs", "privacy", "onlyfans", "18", "+18", "18+", "sexo", "sex", "video intimo",
-        "fotos intimas", "foto intima", "erome", "fansly", "close certo", "caiu na net"
+        "fotos intimas", "foto intima", "erome", "fansly", "close certo", "caiu na net",
+        "nu", "foto", "fotos", "video", "videos", "famosa", "famosas", "atriz", "atrizes", "cantora", "cantoras",
+        "modelo", "influencer", "influencers", "novinha", "novinhas"
     )
 
     /**
@@ -406,7 +409,7 @@ object AdultContentDetector {
     private val EXTRA_SPLIT_WORDS = setOf(
         "pornografia", "putaria", "putarias", "buceta", "boceta", "xoxota", "xereca", "boquete", "peladinha",
         "peladona", "gostosapelada", "nudesvazados", "vazanudes", "semroupa", "pussy", "blowjob", "boobs", "tits",
-        "cumshot", "gangbang", "creampie", "camgirl", "camgirls", "sexting", "nudez"
+        "cumshot", "gangbang", "creampie", "camgirl", "camgirls", "sexting", "nudez", "nuda", "nudas"
     )
 
     /** Joined pieces that are ordinary phrases ("im live", "miss av"); never read as a split site name. */
@@ -452,6 +455,7 @@ object AdultContentDetector {
             if (squeezed != token && (squeezed in SPLIT_NEEDLES || squeezed in squeezedNeedles)) return true
         }
 
+        if (hasSplitLeakHunt(tokens)) return true
         for (start in tokens.indices) {
             val joined = StringBuilder()
             var allStopwords = true
@@ -471,6 +475,31 @@ object AdultContentDetector {
         }
         return false
     }
+
+    /**
+     * A leak word and an adult companion, either of them typed in pieces ("vaz ados nu des", "va zados", "foto vaz").
+     * Every run of consecutive pieces counts as one word, but both words must be found, so "vaz" alone stays a surname.
+     */
+    private fun hasSplitLeakHunt(tokens: List<String>): Boolean {
+        var leak = false
+        var companion = false
+        for (start in tokens.indices) {
+            val joined = StringBuilder()
+            for (end in start until minOf(tokens.size, start + MAX_SPLIT_PIECES)) {
+                joined.append(tokens[end])
+                if (joined.length > MAX_SPLIT_LENGTH) break
+                val word = joined.toString()
+                if (word in LEAK_TERMS) leak = true
+                if (word in LEAK_ADULT_SINGLE_WORDS) companion = true
+                // "nu a" is "nua" split in two; a lone "nu" is already a companion word.
+                if (end == start + 1 && tokens[start] == "nu" && word in setOf("nua", "nuas")) companion = true
+            }
+            if (leak && companion) return true
+        }
+        return false
+    }
+
+    private val LEAK_ADULT_SINGLE_WORDS: Set<String> by lazy { LEAK_ADULT_TERMS.filter { ' ' !in it }.toSet() }
 
     /** A doubled letter that squeezes into a short ordinary word ("boobs" -> "bobs") is left out. */
     private val squeezedNeedles: Set<String> by lazy {
@@ -569,7 +598,7 @@ object AdultContentDetector {
         "voce esta em uma aba anonima", "navegando como anonimo", "this is a private window",
         "esta e uma janela privada", "you're browsing privately", "voce esta navegando de forma privada",
         "inprivate browsing", "navegacao inprivate", "you are in secret mode", "voce esta no modo secreto",
-        "modo de navegacao anonima"
+        "modo de navegacao anonima", "voce entrou no modo de navegacao anonima", "voce entrou no modo anonimo"
     )
 
     fun isIncognitoHeadline(text: CharSequence): Boolean {
