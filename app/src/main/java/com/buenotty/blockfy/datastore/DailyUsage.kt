@@ -1,5 +1,6 @@
 package com.buenotty.blockfy.datastore
 
+import com.buenotty.blockfy.feature_monitor.TrackedPackages
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -13,12 +14,16 @@ data class DailyUsage(
     val tiktokTotalSeconds: Long = 0L,
     val xTotalSeconds: Long = 0L,
     val telegramTotalSeconds: Long = 0L,
+    /** Whole-app seconds today for Discord, Reddit, Pinterest and Tumblr, by app name. */
+    val otherTotalSeconds: Map<String, Long> = emptyMap(),
     val facebookSeconds: Long = 0L,
     val facebookTotalSeconds: Long = 0L,
     val savedSeconds: Long = 0L,
     val blockedAttemptsToday: Int = 0,
     /** The user turned a block off or loosened it today, so today cannot count as a clean day. */
     val loosened: Boolean = false,
+    /** The user admitted a relapse today. Also sets [loosened], so the run restarts, but the screens can tell it from a loosened rule. */
+    val relapsed: Boolean = false,
     /** Some block or the adult shield was on at some point today. */
     val hadProtection: Boolean = false,
     /** Times each app was opened today (a new session after a real absence). */
@@ -58,6 +63,7 @@ data class DailyUsage(
         "Facebook" -> copy(facebookTotalSeconds = facebookTotalSeconds + seconds)
         "X" -> copy(xTotalSeconds = xTotalSeconds + seconds)
         "Telegram" -> copy(telegramTotalSeconds = telegramTotalSeconds + seconds)
+        in TrackedPackages.EXTRA_WHOLE_APPS -> copy(otherTotalSeconds = otherTotalSeconds + (appName to (otherTotalSeconds[appName] ?: 0L) + seconds))
         else -> this
     }
 
@@ -83,6 +89,7 @@ data class DailyUsage(
         "Facebook" -> copy(facebookSeconds = 0L, facebookTotalSeconds = 0L)
         "X" -> copy(xTotalSeconds = 0L)
         "Telegram" -> copy(telegramTotalSeconds = 0L)
+        in TrackedPackages.EXTRA_WHOLE_APPS -> copy(otherTotalSeconds = otherTotalSeconds - appName)
         else -> this
     }
 }

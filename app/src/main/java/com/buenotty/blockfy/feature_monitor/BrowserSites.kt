@@ -12,7 +12,11 @@ object BrowserSites {
         "Facebook" to listOf("facebook.com", "fb.com", "fb.watch"),
         "X" to listOf("x.com", "twitter.com"),
         "TikTok" to listOf("tiktok.com"),
-        "Telegram" to listOf("web.telegram.org", "t.me", "telegram.me")
+        "Telegram" to listOf("web.telegram.org", "t.me", "telegram.me"),
+        "Discord" to listOf("discord.com", "discord.gg", "discordapp.com"),
+        "Reddit" to listOf("reddit.com", "redd.it"),
+        "Pinterest" to listOf("pinterest.com", "pin.it"),
+        "Tumblr" to listOf("tumblr.com")
     )
     private val HOST = Regex("""(?:[a-z][a-z0-9+.-]*://)?(?:[^/@\s]*@)?([a-z0-9][a-z0-9.-]*\.[a-z]{2,})""")
 

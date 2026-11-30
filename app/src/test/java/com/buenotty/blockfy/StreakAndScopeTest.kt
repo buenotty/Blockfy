@@ -147,3 +147,55 @@ class StreakAndScopeTest {
         assertFalse(ListeningScope.packages(AppSettings(), at(12), utc).any { it in AdultContentDetector.BROWSER_PACKAGES })
     }
 }
+
+class BreakReasonAndExtraAppsTest {
+    private val today = java.time.LocalDate.of(2026, 11, 30)
+    private val settings = com.buenotty.blockfy.datastore.AppSettings().let { it.copy(instagram = it.instagram.copy(blocked = true)) }
+
+    @org.junit.Test
+    fun admittedRelapseIsToldApartFromALoosenedRule() {
+        val relapse = com.buenotty.blockfy.datastore.DailyUsage(loosened = true, relapsed = true)
+        val loosened = com.buenotty.blockfy.datastore.DailyUsage(loosened = true)
+        val a = com.buenotty.blockfy.feature_monitor.StreakCalculator.compute(emptyList(), relapse, settings, today)
+        val b = com.buenotty.blockfy.feature_monitor.StreakCalculator.compute(emptyList(), loosened, settings, today)
+        org.junit.Assert.assertEquals(com.buenotty.blockfy.feature_monitor.BreakReason.RELAPSE, a.todayReason)
+        org.junit.Assert.assertEquals(com.buenotty.blockfy.feature_monitor.BreakReason.RULE, b.todayReason)
+        org.junit.Assert.assertEquals(a.lastDays, b.lastDays) // the run restarts the same way
+    }
+
+    @org.junit.Test
+    fun pastDaysKeepTheirReason() {
+        val history = listOf(
+            com.buenotty.blockfy.datastore.DayRecord(today.minusDays(1).toString(), clean = false, relapse = true),
+            com.buenotty.blockfy.datastore.DayRecord(today.minusDays(2).toString(), clean = false)
+        )
+        val info = com.buenotty.blockfy.feature_monitor.StreakCalculator.compute(history, com.buenotty.blockfy.datastore.DailyUsage(), settings, today)
+        val reasons = info.lastReasons
+        org.junit.Assert.assertEquals(com.buenotty.blockfy.feature_monitor.BreakReason.RELAPSE, reasons[reasons.size - 2])
+        org.junit.Assert.assertEquals(com.buenotty.blockfy.feature_monitor.BreakReason.RULE, reasons[reasons.size - 3])
+        org.junit.Assert.assertNull(reasons.last())
+    }
+
+    @org.junit.Test
+    fun discordRedditPinterestAndTumblrAreTrackedWholeApps() {
+        val names = mapOf("com.discord" to "Discord", "com.reddit.frontpage" to "Reddit", "com.pinterest" to "Pinterest", "com.tumblr" to "Tumblr")
+        names.forEach { (pkg, name) ->
+            org.junit.Assert.assertEquals(name, com.buenotty.blockfy.feature_monitor.TrackedPackages.displayName(pkg))
+            org.junit.Assert.assertTrue(com.buenotty.blockfy.feature_monitor.BlockPolicy.isWholeAppOnly(name))
+            val usage = com.buenotty.blockfy.datastore.DailyUsage().plusTotal(name, 90L)
+            org.junit.Assert.assertEquals(90L, com.buenotty.blockfy.feature_monitor.BlockPolicy.totalSeconds(usage, name))
+            org.junit.Assert.assertEquals(0L, usage.resetApp(name).otherTotalSeconds[name] ?: 0L)
+        }
+        org.junit.Assert.assertEquals("Discord", com.buenotty.blockfy.feature_monitor.BrowserSites.appFor("discord.com/channels/1/2"))
+        org.junit.Assert.assertEquals(null, com.buenotty.blockfy.feature_monitor.BrowserSites.appFor("notdiscord.com"))
+    }
+
+    @org.junit.Test
+    fun turningANewAppOffCountsAsLoosening() {
+        val on = settings.copy(discord = settings.discord.copy(blocked = true))
+        val off = on.copy(discord = on.discord.copy(blocked = false))
+        org.junit.Assert.assertTrue(com.buenotty.blockfy.feature_monitor.BlockPolicy.isSettingsLoosening(on, off))
+        val out = com.buenotty.blockfy.feature_monitor.BlockPolicy.applyCheckIn(com.buenotty.blockfy.datastore.AppSettings(), listOf("Discord", "Reddit"))
+        org.junit.Assert.assertTrue(out.discord.blocked && out.reddit.blocked && !out.pinterest.blocked)
+    }
+}

@@ -67,6 +67,9 @@ class DataStoreManager(private val context: Context) {
     /** Called when the user switches off a protection from outside the app, such as Accessibility. */
     suspend fun markLoosened() = updateToday { it.copy(loosened = true) }
 
+    /** The user admits a relapse: today is broken like a loosened rule, but the reason is kept apart. */
+    suspend fun markRelapse() = updateToday { it.copy(loosened = true, relapsed = true) }
+
     private fun getTodayDateString(): String {
         return java.time.LocalDate.now().toString()
     }
@@ -142,7 +145,8 @@ class DataStoreManager(private val context: Context) {
             blocks = day.blockedAttemptsToday,
             savedSeconds = day.savedSeconds,
             clean = outcome == DayOutcome.CLEAN || outcome == DayOutcome.SLIP,
-            slip = outcome == DayOutcome.SLIP
+            slip = outcome == DayOutcome.SLIP,
+            relapse = day.relapsed
         )
         context.historyStore.updateData { history ->
             val keep = history.days.filterNot { d -> d.date == record.date || skipped.any { it.date == d.date } }

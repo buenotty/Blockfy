@@ -132,9 +132,10 @@ object BlockPolicy {
     fun isFocusActive(settings: AppSettings, nowMillis: Long = System.currentTimeMillis()): Boolean =
         nowMillis < settings.focusUntilEpoch
 
-    fun isWholeAppOnly(appName: String): Boolean = appName == "TikTok" || appName == "X" || appName == "Telegram"
+    fun isWholeAppOnly(appName: String): Boolean =
+        appName == "TikTok" || appName == "X" || appName == "Telegram" || appName in TrackedPackages.EXTRA_WHOLE_APPS
 
-    /** TikTok, X and Telegram can only be limited as a whole, so for them this rule is always on. */
+    /** TikTok, X, Telegram, Discord, Reddit, Pinterest and Tumblr can only be limited as a whole, so for them this rule is always on. */
     fun wholeRuleOn(app: App): Boolean = isWholeAppOnly(app.name) || app.wholeApp
 
     fun shortsRuleOn(app: App): Boolean = !isWholeAppOnly(app.name) && app.shortsRuleOn
@@ -194,6 +195,10 @@ object BlockPolicy {
             facebook = settings.facebook.maybeBlocked(),
             x = settings.x.maybeBlocked(),
             telegram = settings.telegram.maybeBlocked(),
+            discord = settings.discord.maybeBlocked(),
+            reddit = settings.reddit.maybeBlocked(),
+            pinterest = settings.pinterest.maybeBlocked(),
+            tumblr = settings.tumblr.maybeBlocked(),
             checkInDone = true,
             seenAdultIn = (settings.seenAdultIn + picked).distinct()
         )
@@ -214,10 +219,7 @@ object BlockPolicy {
         hasAnyProtection(old) && isSettingsLoosening(old, new)
 
     fun isSettingsLoosening(old: AppSettings, new: AppSettings): Boolean {
-        val pairs = listOf(
-            old.instagram to new.instagram, old.youtube to new.youtube, old.tiktok to new.tiktok,
-            old.facebook to new.facebook, old.x to new.x, old.telegram to new.telegram
-        )
+        val pairs = old.apps.zip(new.apps)
         return pairs.any { (before, after) -> isLoosening(before, after) } ||
             isScheduleLoosening(old, new) ||
             (old.adultContentBlockerEnabled && !new.adultContentBlockerEnabled)
@@ -290,6 +292,10 @@ object BlockPolicy {
             "Facebook" -> settings.facebook
             "X" -> settings.x
             "Telegram" -> settings.telegram
+            "Discord" -> settings.discord
+            "Reddit" -> settings.reddit
+            "Pinterest" -> settings.pinterest
+            "Tumblr" -> settings.tumblr
             else -> App(name = appName, blocked = false, blockedStart = 0, blockedEnd = 1439, blockedTimer = 0, features = emptyList())
         }
     }
@@ -303,6 +309,7 @@ object BlockPolicy {
             "Facebook" -> usage.facebookSeconds
             "X" -> usage.xTotalSeconds
             "Telegram" -> usage.telegramTotalSeconds
+            in TrackedPackages.EXTRA_WHOLE_APPS -> usage.otherTotalSeconds[appName] ?: 0L
             else -> 0L
         }
     }
@@ -316,6 +323,7 @@ object BlockPolicy {
             "Facebook" -> usage.facebookTotalSeconds
             "X" -> usage.xTotalSeconds
             "Telegram" -> usage.telegramTotalSeconds
+            in TrackedPackages.EXTRA_WHOLE_APPS -> usage.otherTotalSeconds[appName] ?: 0L
             else -> 0L
         }
     }

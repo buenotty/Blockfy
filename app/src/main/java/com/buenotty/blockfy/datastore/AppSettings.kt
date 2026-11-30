@@ -93,6 +93,38 @@ data class AppSettings(
         blockedTimer = 0,
         features = emptyList()
     ),
+    val discord: App = App(
+        name = "Discord",
+        blocked = false,
+        blockedStart = 0,
+        blockedEnd = 1439,
+        blockedTimer = 0,
+        features = emptyList()
+    ),
+    val reddit: App = App(
+        name = "Reddit",
+        blocked = false,
+        blockedStart = 0,
+        blockedEnd = 1439,
+        blockedTimer = 0,
+        features = emptyList()
+    ),
+    val pinterest: App = App(
+        name = "Pinterest",
+        blocked = false,
+        blockedStart = 0,
+        blockedEnd = 1439,
+        blockedTimer = 0,
+        features = emptyList()
+    ),
+    val tumblr: App = App(
+        name = "Tumblr",
+        blocked = false,
+        blockedStart = 0,
+        blockedEnd = 1439,
+        blockedTimer = 0,
+        features = emptyList()
+    ),
     val provocationModeEnabled: Boolean = true,
     /** Show a light trick question (and a useful suggestion) when a block fires, instead of a plain alert. */
     val funChallengesEnabled: Boolean = true,
@@ -136,7 +168,7 @@ data class AppSettings(
     val conceptsRead: Map<String, Int> = emptyMap()
 ) {
     /** Every app Blockfy can block, in the order the home screen lists them. */
-    val apps: List<App> get() = listOf(instagram, youtube, tiktok, facebook, x, telegram)
+    val apps: List<App> get() = listOf(instagram, youtube, tiktok, facebook, x, telegram, discord, reddit, pinterest, tumblr)
 
     /** True while strict mode forbids loosening any block. A midnight lock expires by itself. */
     fun isStrictLocked(nowMillis: Long = System.currentTimeMillis()): Boolean {
