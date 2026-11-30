@@ -14,7 +14,9 @@ data class DayRecord(
     val savedSeconds: Long = 0L,
     val clean: Boolean = false,
     /** The day went over a limit a little and a shield forgave it (it still counts as clean). */
-    val slip: Boolean = false
+    val slip: Boolean = false,
+    /** The day was broken because the user admitted a relapse, not because a rule was loosened or a limit passed. */
+    val relapse: Boolean = false
 )
 
 @Serializable

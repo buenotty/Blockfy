@@ -7,6 +7,9 @@ import java.time.LocalDate
 
 enum class DayState { CLEAN, BROKEN, EMPTY }
 
+/** Why a day was broken. A loosened rule or a passed limit is not a relapse, and the screens say which one it was. */
+enum class BreakReason { RELAPSE, RULE }
+
 data class StreakInfo(
     /** Consecutive clean days ending today, counting today while it is still clean. */
     val current: Int,
@@ -15,7 +18,11 @@ data class StreakInfo(
     /** Days of streak thrown away today by loosening or switching something off; 0 if today is intact. */
     val lostDays: Int,
     /** Oldest first, ending with today. */
-    val lastDays: List<DayState>
+    val lastDays: List<DayState>,
+    /** Why today was broken, or null when it was not. */
+    val todayReason: BreakReason? = null,
+    /** Same length as [lastDays]: the reason for each broken day, null for the others. */
+    val lastReasons: List<BreakReason?> = emptyList()
 )
 
 /**
@@ -31,7 +38,8 @@ object StreakCalculator {
         todayDate: LocalDate = LocalDate.now(),
         window: Int = 7,
         /** Today already went over a limit by a lot or a rule was loosened. Defaults to the loosened flag alone. */
-        todayBroken: Boolean = today.loosened
+        todayBroken: Boolean = today.loosened,
+        todayRelapsed: Boolean = today.relapsed
     ): StreakInfo {
         val byDate = history.associateBy { it.date }
         val todayClean = !todayBroken && (today.hadProtection || BlockPolicy.hasAnyProtection(settings))
@@ -77,6 +85,19 @@ object StreakCalculator {
                 }
             }
         }
-        return StreakInfo(current = current, best = best, todayClean = todayClean, lostDays = lostDays, lastDays = lastDays)
+        val lastReasons = lastDays.mapIndexed { index, state ->
+            when {
+                state != DayState.BROKEN -> null
+                index == lastDays.lastIndex -> if (todayRelapsed) BreakReason.RELAPSE else BreakReason.RULE
+                else -> {
+                    val date = todayDate.minusDays((lastDays.lastIndex - index).toLong())
+                    if (byDate[date.toString()]?.relapse == true) BreakReason.RELAPSE else BreakReason.RULE
+                }
+            }
+        }
+        return StreakInfo(
+            current = current, best = best, todayClean = todayClean, lostDays = lostDays, lastDays = lastDays,
+            todayReason = lastReasons.lastOrNull(), lastReasons = lastReasons
+        )
     }
 }

@@ -125,6 +125,10 @@ class OverviewViewModel(private val dataStoreManager: DataStoreManager) : ViewMo
             settings.facebook.name -> settings.copy(facebook = app)
             settings.x.name -> settings.copy(x = app)
             settings.telegram.name -> settings.copy(telegram = app)
+            settings.discord.name -> settings.copy(discord = app)
+            settings.reddit.name -> settings.copy(reddit = app)
+            settings.pinterest.name -> settings.copy(pinterest = app)
+            settings.tumblr.name -> settings.copy(tumblr = app)
             else -> settings
         }
     }
@@ -137,7 +141,11 @@ class OverviewViewModel(private val dataStoreManager: DataStoreManager) : ViewMo
             tiktok = settings.tiktok.toggled(),
             facebook = settings.facebook.toggled(),
             x = settings.x.toggled(),
-            telegram = settings.telegram.toggled()
+            telegram = settings.telegram.toggled(),
+            discord = settings.discord.toggled(),
+            reddit = settings.reddit.toggled(),
+            pinterest = settings.pinterest.toggled(),
+            tumblr = settings.tumblr.toggled()
         )
     }
 
@@ -155,7 +163,7 @@ class OverviewViewModel(private val dataStoreManager: DataStoreManager) : ViewMo
     }
 
     /** The user admits a relapse: today counts as broken and the run starts over, without touching XP or medals. */
-    fun admitRelapse() = viewModelScope.launch { dataStoreManager.markLoosened() }
+    fun admitRelapse() = viewModelScope.launch { dataStoreManager.markRelapse() }
 
     /** A short game was finished: pay its XP (the engine caps it per day) and count it for the medal. */
     fun gameFinished() = viewModelScope.launch {

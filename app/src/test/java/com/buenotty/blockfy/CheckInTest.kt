@@ -39,7 +39,7 @@ class CheckInTest {
 
     @Test
     fun `unknown apps are ignored and repeats are not duplicated`() {
-        val first = BlockPolicy.applyCheckIn(AppSettings(), listOf("Reddit", "X", "X"))
+        val first = BlockPolicy.applyCheckIn(AppSettings(), listOf("Snapchat", "X", "X"))
         assertEquals(listOf("X"), first.seenAdultIn)
         val again = BlockPolicy.applyCheckIn(first, listOf("X"))
         assertEquals(listOf("X"), again.seenAdultIn)

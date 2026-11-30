@@ -61,8 +61,9 @@ class ManifestAndDetectorTest {
             "without this flag Android hides the Reels containers the service looks for",
             config.contains("flagIncludeNotImportantViews")
         )
-        // Telegram is blocked as a whole app (package name only); chat apps are never read.
-        assertFalse(config.contains("reddit") || config.contains("discord") || config.contains("whatsapp"))
+        // Telegram, Discord, Reddit, Pinterest and Tumblr are blocked as whole apps (package name only); other chat apps are never read.
+        assertTrue(config.contains("com.discord") && config.contains("com.reddit.frontpage") && config.contains("com.pinterest") && config.contains("com.tumblr"))
+        assertFalse(config.contains("whatsapp"))
         assertTrue(config.contains("canPerformGestures=\"false\""))
         BankPackages.ALL.forEach { bank ->
             assertFalse("a11y config must not include $bank", config.contains(bank))

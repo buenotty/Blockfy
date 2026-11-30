@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.buenotty.blockfy.R
 import com.buenotty.blockfy.feature_monitor.BlockPolicy
+import com.buenotty.blockfy.feature_monitor.BreakReason
 import com.buenotty.blockfy.feature_monitor.DayState
 import com.buenotty.blockfy.feature_monitor.StreakInfo
 import com.buenotty.blockfy.datastore.DailyUsage
@@ -332,13 +333,19 @@ fun StreakHero(
     modifier: Modifier = Modifier
 ) {
     val broken = info.lastDays.lastOrNull() == DayState.BROKEN
+    val ruleBreak = broken && info.todayReason == BreakReason.RULE
     val colors = MaterialTheme.colorScheme
     val brush = if (broken) {
-        Brush.linearGradient(listOf(colors.errorContainer, colors.errorContainer))
+        val container = if (ruleBreak) colors.secondaryContainer else colors.errorContainer
+        Brush.linearGradient(listOf(container, container))
     } else {
         Brush.linearGradient(listOf(colors.primary, colors.tertiary))
     }
-    val onHero = if (broken) colors.onErrorContainer else colors.onPrimary
+    val onHero = when {
+        ruleBreak -> colors.onSecondaryContainer
+        broken -> colors.onErrorContainer
+        else -> colors.onPrimary
+    }
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -383,6 +390,8 @@ fun StreakHero(
 
             Text(
                 text = when {
+                    ruleBreak && info.lostDays > 0 -> stringResource(R.string.streak_rule_lost, info.lostDays)
+                    ruleBreak -> stringResource(R.string.streak_rule_broken)
                     broken && info.lostDays > 0 -> stringResource(R.string.streak_lost, info.lostDays)
                     broken -> stringResource(R.string.streak_broken)
                     else -> stringResource(tierRes(info.current))
@@ -436,7 +445,8 @@ fun StreakHero(
                                 .background(
                                     when (state) {
                                         DayState.CLEAN -> onHero
-                                        DayState.BROKEN -> colors.error
+                                        DayState.BROKEN ->
+                                            if (info.lastReasons.getOrNull(index) == BreakReason.RULE) RuleAmber else colors.error
                                         DayState.EMPTY -> onHero.copy(alpha = 0.22f)
                                     }
                                 ),
@@ -450,7 +460,8 @@ fun StreakHero(
                                 )
                                 DayState.BROKEN -> Icon(
                                     Icons.Rounded.Close, contentDescription = null,
-                                    tint = colors.onError, modifier = Modifier.size(16.dp)
+                                    tint = if (info.lastReasons.getOrNull(index) == BreakReason.RULE) RuleAmberOn else colors.onError,
+                                    modifier = Modifier.size(16.dp)
                                 )
                                 DayState.EMPTY -> Unit
                             }
@@ -465,6 +476,14 @@ fun StreakHero(
                 }
             }
 
+            if (info.lastReasons.any { it != null }) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.streak_legend),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = onHero.copy(alpha = 0.85f)
+                )
+            }
             Spacer(Modifier.height(14.dp))
             if (why.isNotBlank()) {
                 Text(
@@ -480,3 +499,7 @@ fun StreakHero(
         }
     }
 }
+
+/** A day broken by a loosened rule or a passed limit is shown in amber, apart from the red of an admitted relapse. */
+private val RuleAmber = Color(0xFFD99A00)
+private val RuleAmberOn = Color(0xFF2B2000)
