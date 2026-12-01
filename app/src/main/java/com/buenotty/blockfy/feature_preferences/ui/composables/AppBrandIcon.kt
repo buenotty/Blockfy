@@ -4,11 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.EditNote
-import androidx.compose.material.icons.rounded.Forum
-import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material.icons.rounded.QuestionAnswer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -56,17 +51,6 @@ fun AppBrandIcon(
     wellSize: Dp = 40.dp,
     glyphSize: Dp = 22.dp,
 ) {
-    val vector = when (app) {
-        TrackedAppIcon.Discord -> Icons.Rounded.Forum
-        TrackedAppIcon.Reddit -> Icons.Rounded.QuestionAnswer
-        TrackedAppIcon.Pinterest -> Icons.Rounded.PushPin
-        TrackedAppIcon.Tumblr -> Icons.Rounded.EditNote
-        else -> null
-    }
-    if (vector != null) {
-        TintedGlyph(icon = vector, modifier = modifier, wellSize = wellSize, glyphSize = glyphSize)
-        return
-    }
     val res = when (app) {
         TrackedAppIcon.Instagram -> R.drawable.ic_instagram
         TrackedAppIcon.YouTube -> R.drawable.ic_youtube
@@ -74,7 +58,10 @@ fun AppBrandIcon(
         TrackedAppIcon.Facebook -> R.drawable.ic_facebook_themed
         TrackedAppIcon.X -> R.drawable.ic_x_themed
         TrackedAppIcon.Telegram -> R.drawable.ic_telegram_themed
-        else -> R.drawable.ic_instagram
+        TrackedAppIcon.Discord -> R.drawable.ic_discord_themed
+        TrackedAppIcon.Reddit -> R.drawable.ic_reddit_themed
+        TrackedAppIcon.Pinterest -> R.drawable.ic_pinterest_themed
+        TrackedAppIcon.Tumblr -> R.drawable.ic_tumblr_themed
     }
     TintedGlyph(
         modifier = modifier,
