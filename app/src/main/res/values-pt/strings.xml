@@ -995,4 +995,11 @@
     <string name="relapse_msg">Ser honesto é o primeiro passo de volta. Hoje conta como quebrado e sua sequência atual recomeça. Seu XP, patente e medalhas ficam.</string>
     <string name="relapse_confirm">Sim, tive uma recaída</string>
     <string name="relapse_cancel">Agora não</string>
+    <string name="whatsnew_title">Novidades</string>
+    <string name="whatsnew_ok">Entendi</string>
+    <string name="whatsnew_58_a">Discord, Reddit, Pinterest e Tumblr agora mostram os logos de cada um.</string>
+    <string name="whatsnew_58_b">Esta tela lista o que mudou a cada atualização.</string>
+    <string name="whatsnew_56_a">Novos bloqueios do app inteiro: Discord, Reddit, Pinterest e Tumblr.</string>
+    <string name="whatsnew_56_b">Um dia quebrado agora diz o motivo: recaída fica vermelha; regra afrouxada ou limite estourado fica amarelo.</string>
+    <string name="whatsnew_55_a">O escudo agora pega buscas adultas digitadas em pedaços e bloqueia abas anônimas direito.</string>
 </resources>

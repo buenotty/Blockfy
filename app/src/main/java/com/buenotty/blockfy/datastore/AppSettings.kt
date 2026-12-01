@@ -162,6 +162,8 @@ data class AppSettings(
     val accessibilityWasGranted: Boolean = false,
     /** The mandatory first-use setup (Accessibility and battery) was completed. */
     val setupDone: Boolean = false,
+    /** Version code of the last release whose changelog the user saw; 0 until the first one. */
+    val lastSeenVersionCode: Int = 0,
     /** The user's own reason for changing, shown when they are tempted to give up. */
     val myWhy: String = "",
     /** Concept topic route to the number of cards read in it. */

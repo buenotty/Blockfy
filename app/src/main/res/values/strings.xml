@@ -995,4 +995,11 @@
     <string name="relapse_msg">Being honest is the first step back. Today will count as broken and your current run starts over. Your XP, rank and medals stay.</string>
     <string name="relapse_confirm">Yes, I relapsed</string>
     <string name="relapse_cancel">Not now</string>
+    <string name="whatsnew_title">What\'s new</string>
+    <string name="whatsnew_ok">Got it</string>
+    <string name="whatsnew_58_a">Discord, Reddit, Pinterest and Tumblr now show their own logos.</string>
+    <string name="whatsnew_58_b">This screen lists what changed every time you update.</string>
+    <string name="whatsnew_56_a">New whole-app blocks: Discord, Reddit, Pinterest and Tumblr.</string>
+    <string name="whatsnew_56_b">A broken day now says why: a relapse stays red; a loosened rule or passed limit shows yellow.</string>
+    <string name="whatsnew_55_a">The shield now catches adult searches typed in pieces and blocks incognito tabs correctly.</string>
 </resources>
