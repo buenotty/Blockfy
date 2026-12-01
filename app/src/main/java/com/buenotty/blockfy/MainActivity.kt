@@ -38,6 +38,7 @@ import com.buenotty.blockfy.feature_accessibility.ServiceHealth
 import com.buenotty.blockfy.feature_preferences.ui.composables.isAccessibilityGranted
 import kotlinx.coroutines.delay
 import com.buenotty.blockfy.feature_setup.SetupScreen
+import com.buenotty.blockfy.feature_whatsnew.WhatsNewHost
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -117,6 +118,10 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
 
+                // Whether setup was already done when the app opened tells a fresh install from an update.
+                var setupAtStart by remember { mutableStateOf<Boolean?>(null) }
+                LaunchedEffect(loaded) { if (loaded && setupAtStart == null) setupAtStart = settings.setupDone }
+
                 when {
                     // Wait for the stored settings so the notice never flashes for people who
                     // already accepted it.
@@ -132,6 +137,11 @@ class MainActivity : AppCompatActivity() {
                     else -> {
                         LaunchedEffect(Unit) { askForNotificationsOnce() }
                         MainScaffold(viewModel)
+                        WhatsNewHost(
+                            lastSeen = settings.lastSeenVersionCode,
+                            freshInstall = setupAtStart == false,
+                            onSeen = viewModel::markWhatsNewSeen
+                        )
                     }
                 }
             }

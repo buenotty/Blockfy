@@ -222,6 +222,8 @@ class OverviewViewModel(private val dataStoreManager: DataStoreManager) : ViewMo
         if (cardsRead <= previous) settings else settings.copy(conceptsRead = settings.conceptsRead + (topicRoute to cardsRead))
     }
 
+    fun markWhatsNewSeen(versionCode: Int) = update { it.copy(lastSeenVersionCode = versionCode) }
+
     fun setOnboardingDone() = update { it.copy(onboardingDone = true) }
 
     fun resetDailyUsage(appName: String) {
