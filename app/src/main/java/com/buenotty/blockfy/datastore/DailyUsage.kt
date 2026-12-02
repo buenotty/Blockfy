@@ -35,7 +35,9 @@ data class DailyUsage(
     /** Extra seconds granted per app that only count for its website in a browser. */
     val bonusBrowser: Map<String, Long> = emptyMap(),
     /** Exceptions ("I need it anyway") granted today. */
-    val exceptions: Int = 0
+    val exceptions: Int = 0,
+    /** Seconds spent today in each Instagram section (feed, explore, messages), by section key. */
+    val instagramSectionSeconds: Map<String, Long> = emptyMap()
 ) {
     /** A negotiated exception: [seconds] more for [appName], in the app or only on its website. */
     fun withException(appName: String, seconds: Long, browser: Boolean): DailyUsage =
@@ -67,6 +69,10 @@ data class DailyUsage(
         else -> this
     }
 
+    /** Adds time spent in one Instagram section. */
+    fun plusSection(sectionKey: String, seconds: Long): DailyUsage =
+        copy(instagramSectionSeconds = instagramSectionSeconds + (sectionKey to (instagramSectionSeconds[sectionKey] ?: 0L) + seconds))
+
     /** Adds time spent on Reels/Shorts only. X and Telegram have no such screen, so it is never counted twice. */
     fun plusShorts(appName: String, seconds: Long): DailyUsage = when (appName) {
         "Instagram" -> copy(instagramSeconds = instagramSeconds + seconds)
@@ -83,7 +89,7 @@ data class DailyUsage(
         )
 
     private fun resetSeconds(appName: String): DailyUsage = when (appName) {
-        "Instagram" -> copy(instagramSeconds = 0L, instagramTotalSeconds = 0L)
+        "Instagram" -> copy(instagramSeconds = 0L, instagramTotalSeconds = 0L, instagramSectionSeconds = emptyMap())
         "YouTube" -> copy(youtubeSeconds = 0L, youtubeTotalSeconds = 0L)
         "TikTok" -> copy(tiktokSeconds = 0L, tiktokTotalSeconds = 0L)
         "Facebook" -> copy(facebookSeconds = 0L, facebookTotalSeconds = 0L)

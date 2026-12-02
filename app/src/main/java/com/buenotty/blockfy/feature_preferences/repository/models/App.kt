@@ -37,5 +37,7 @@ data class App(
     /** Minutes the app stays blocked once a session limit is reached. */
     val sessionBreakMinutes: Int = 0,
     /** Most times the app may be opened per day. 0 means no limit. */
-    val opensDailyLimit: Int = 0
+    val opensDailyLimit: Int = 0,
+    /** Instagram only: section key (feed, explore, messages) to daily minutes allowed there. 0 means blocked; absent means no rule. */
+    val sectionRules: Map<String, Int> = emptyMap()
 )

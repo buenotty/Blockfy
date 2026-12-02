@@ -3,6 +3,7 @@ package com.buenotty.blockfy.feature_progress
 import com.buenotty.blockfy.datastore.AppSettings
 import com.buenotty.blockfy.datastore.DailyUsage
 import com.buenotty.blockfy.feature_monitor.BlockPolicy
+import com.buenotty.blockfy.feature_monitor.InstagramSection
 
 /** How a finished day counts. */
 enum class DayOutcome {
@@ -40,6 +41,11 @@ object DayJudge {
             if (!app.blocked) continue
             if (BlockPolicy.wholeRuleOn(app)) add(Rule(BlockPolicy.totalSeconds(usage, app.name), app.appTotalDailyLimitMinutes, granted(usage, app.name)))
             if (BlockPolicy.shortsRuleOn(app)) add(Rule(BlockPolicy.featureSeconds(usage, app.name), app.dailyLimitMinutes, granted(usage, app.name)))
+            for (section in InstagramSection.CONFIGURABLE) {
+                if (BlockPolicy.sectionRuleOn(app, section)) {
+                    add(Rule(BlockPolicy.sectionSeconds(usage, section), BlockPolicy.sectionLimitMinutes(app, section), granted(usage, app.name)))
+                }
+            }
         }
     }
 

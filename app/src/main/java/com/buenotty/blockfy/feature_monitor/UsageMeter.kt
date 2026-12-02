@@ -4,7 +4,9 @@ package com.buenotty.blockfy.feature_monitor
 data class Drained(
     val total: Map<String, Long>,
     val shorts: Map<String, Long>,
-    val opens: Map<String, Int>
+    val opens: Map<String, Int>,
+    /** Seconds in each Instagram section, by section key. */
+    val sections: Map<String, Long> = emptyMap()
 )
 
 /**
@@ -21,6 +23,7 @@ class UsageMeter {
     val pendingTotal = mutableMapOf<String, Long>()
     val pendingShorts = mutableMapOf<String, Long>()
     val pendingOpens = mutableMapOf<String, Int>()
+    val pendingSections = mutableMapOf<String, Long>()
 
     private var app: String? = null
     private var markElapsed = 0L
@@ -44,7 +47,8 @@ class UsageMeter {
         markElapsed = 0L
     }
 
-    fun credit(appName: String, shorts: Boolean, now: Long) {
+    /** [sectionKey] is the Instagram section on screen (feed, explore, messages), or null. */
+    fun credit(appName: String, shorts: Boolean, now: Long, sectionKey: String? = null) {
         if (app != appName) {
             // Leaving one app for another is leaving the first.
             app?.let { leftAt[it] = now }
@@ -66,15 +70,17 @@ class UsageMeter {
         val credited = seconds.coerceAtMost(MAX_CREDIT_SECONDS)
         pendingTotal.merge(appName, credited, Long::plus)
         if (shorts) pendingShorts.merge(appName, credited, Long::plus)
+        if (sectionKey != null) pendingSections.merge(sectionKey, credited, Long::plus)
         sessionSecs[appName] = (sessionSecs[appName] ?: 0L) + credited
     }
 
     /** Hands over everything credited so far and clears it. */
     fun drain(): Drained {
-        val result = Drained(pendingTotal.toMap(), pendingShorts.toMap(), pendingOpens.toMap())
+        val result = Drained(pendingTotal.toMap(), pendingShorts.toMap(), pendingOpens.toMap(), pendingSections.toMap())
         pendingTotal.clear()
         pendingShorts.clear()
         pendingOpens.clear()
+        pendingSections.clear()
         return result
     }
 

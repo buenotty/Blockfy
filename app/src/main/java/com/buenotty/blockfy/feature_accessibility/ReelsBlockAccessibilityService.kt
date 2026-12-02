@@ -30,6 +30,7 @@ import com.buenotty.blockfy.datastore.DailyUsage
 import com.buenotty.blockfy.datastore.DataStoreManager
 import com.buenotty.blockfy.feature_monitor.BlockPolicy
 import com.buenotty.blockfy.feature_monitor.BlockReason
+import com.buenotty.blockfy.feature_monitor.InstagramSection
 import com.buenotty.blockfy.feature_monitor.BlockVerdict
 import com.buenotty.blockfy.feature_monitor.BrowserSites
 import com.buenotty.blockfy.feature_monitor.TrackedPackages
@@ -76,6 +77,7 @@ class ReelsBlockAccessibilityService : AccessibilityService(), KoinComponent {
 
     private var lastDeepScanElapsed = 0L
     private var lastDeepShorts = false
+    private val redirectGuard = RedirectGuard()
     private var lastEventElapsed = 0L
 
     private val meter = UsageMeter()
@@ -340,7 +342,7 @@ class ReelsBlockAccessibilityService : AccessibilityService(), KoinComponent {
      */
     private fun needsScreenRead(pkg: String, appName: String, app: App): Boolean =
         pkg !in AdultContentDetector.BROWSER_PACKAGES &&
-            !BlockPolicy.isWholeAppOnly(appName) && (BlockPolicy.shortsRuleOn(app) || settings.provocationModeEnabled)
+            !BlockPolicy.isWholeAppOnly(appName) && (BlockPolicy.shortsRuleOn(app) || BlockPolicy.anySectionRuleOn(app) || settings.provocationModeEnabled)
 
     private fun process(pkg: String, appName: String, app: App, needShorts: Boolean, root: AccessibilityNodeInfo?) {
         val nowElapsed = SystemClock.elapsedRealtime()
@@ -357,7 +359,8 @@ class ReelsBlockAccessibilityService : AccessibilityService(), KoinComponent {
         // is not under-counted between scans.
         val shortsForCredit = shortsVisible || (canScan && !deep && lastDeepShorts)
 
-        creditUsage(appName, shortsForCredit)
+        val section = if (appName == "Instagram" && canScan) InstagramSectionDetector.detect(root!!, shortsVisible, deep) else null
+        creditUsage(appName, shortsForCredit, section?.takeIf { it in InstagramSection.CONFIGURABLE }?.key)
         syncWithSystem(appName)
 
         val usage = usageWithPending()
@@ -368,16 +371,26 @@ class ReelsBlockAccessibilityService : AccessibilityService(), KoinComponent {
             settings = settings,
             usage = usage,
             shortsVisible = shortsVisible,
-            sessionSeconds = meter.sessionSeconds(appName)
+            sessionSeconds = meter.sessionSeconds(appName),
+            instagramSection = section
         )
 
         if (verdict.reason == BlockReason.SESSION_LIMIT) startBreak(appName, app)
         if (verdict.shouldBlock) {
-            enforce(verdict, app, root)
+            enforce(verdict, app, usage, root)
             return
         }
+        if (appName == "Instagram") redirectGuard.reset()
 
         if (shortsVisible || appName == "TikTok") maybeProvoke(appName)
+        if (appName == "Instagram" && section != null && section in InstagramSection.CONFIGURABLE &&
+            app.blocked && BlockPolicy.isScheduleActive(settings) && BlockPolicy.sectionRuleOn(app, section)
+        ) {
+            val limit = BlockPolicy.sectionLimitMinutes(app, section)
+            if (limit > 0) {
+                checkAndNotifyRemainingTime("Instagram:${section.key}", sectionLabel(section), BlockPolicy.sectionSeconds(usage, section), limit)
+            }
+        }
 
         if (app.blocked && BlockPolicy.isScheduleActive(settings)) {
             if (BlockPolicy.wholeRuleOn(app) && app.appTotalDailyLimitMinutes > 0) {
@@ -449,21 +462,29 @@ class ReelsBlockAccessibilityService : AccessibilityService(), KoinComponent {
     private fun shortsLabel(appName: String) = if (appName == "YouTube") "YouTube Shorts" else "$appName Reels"
 
     /** Alert once per episode, but keep pushing the user out until the app actually leaves. */
-    private fun enforce(verdict: BlockVerdict, app: App, root: AccessibilityNodeInfo?) {
+    private fun enforce(verdict: BlockVerdict, app: App, usage: DailyUsage, root: AccessibilityNodeInfo?) {
         val appName = verdict.appName
+        val section = verdict.blockedSection?.takeIf { it != InstagramSection.REELS }
+        // One episode per blocked section, so leaving Feed for Messages does not hide the next alert.
+        val episodeKey = verdict.blockedSection?.let { "$appName:${it.key}" } ?: appName
         val now = SystemClock.elapsedRealtime()
-        val newEpisode = now - (lastBlockElapsed[appName] ?: 0L) > EPISODE_GAP_MILLIS
-        lastBlockElapsed[appName] = now
+        val newEpisode = now - (lastBlockElapsed[episodeKey] ?: 0L) > EPISODE_GAP_MILLIS
+        lastBlockElapsed[episodeKey] = now
 
         if (newEpisode) {
             val (title, message) = when (verdict.reason) {
                 BlockReason.SCHEDULE -> getString(R.string.alert_blocked_title) to if (verdict.wholeApp) {
                     getString(R.string.toast_app_window_blocked, appName)
+                } else if (section != null) {
+                    getString(R.string.toast_section_window_blocked, sectionLabel(section))
                 } else {
                     getString(R.string.toast_shorts_window_blocked, appName)
                 }
-                BlockReason.DAILY_LIMIT -> getString(R.string.alert_limit_title) to
+                BlockReason.DAILY_LIMIT -> getString(R.string.alert_limit_title) to if (section != null) {
+                    getString(R.string.toast_limit_reached, BlockPolicy.sectionLimitMinutes(app, section), sectionLabel(section))
+                } else {
                     getString(R.string.toast_limit_reached, app.dailyLimitMinutes, shortsLabel(appName))
+                }
                 BlockReason.FOCUS -> getString(R.string.alert_blocked_title) to
                     getString(R.string.toast_focus_active, appName)
                 BlockReason.SESSION_LIMIT -> getString(R.string.alert_limit_title) to
@@ -485,9 +506,47 @@ class ReelsBlockAccessibilityService : AccessibilityService(), KoinComponent {
 
         if (verdict.wholeApp) {
             exitTheDoom(null) { performGlobalAction(GLOBAL_ACTION_HOME) }
+        } else if (appName == "Instagram" && verdict.packageName !in AdultContentDetector.BROWSER_PACKAGES) {
+            redirectInstagram(app, usage, verdict.blockedSection, root)
         } else {
             exitShorts(appName, root)
         }
+    }
+
+    private fun sectionLabel(section: InstagramSection): String = when (section) {
+        InstagramSection.FEED -> getString(R.string.instagram_section_feed_label)
+        InstagramSection.REELS -> shortsLabel("Instagram")
+        InstagramSection.EXPLORE -> getString(R.string.instagram_section_explore_label)
+        InstagramSection.MESSAGES -> getString(R.string.instagram_section_messages_label)
+        InstagramSection.PROFILE -> getString(R.string.instagram_section_profile_label)
+    }
+
+    /**
+     * Moves the user out of a blocked Instagram section by tapping an allowed tab. If that keeps
+     * failing the app is closed to the home screen, so the user is never trapped in a loop.
+     */
+    private fun redirectInstagram(app: App, usage: DailyUsage, blocked: InstagramSection?, root: AccessibilityNodeInfo?) {
+        val now = System.currentTimeMillis()
+        if (now - lastActionTime < REDIRECT_DEBOUNCE_MILLIS) return
+        lastActionTime = now
+        if (redirectGuard.recordAttempt(SystemClock.elapsedRealtime()) == RedirectGuard.Action.EXIT_TO_HOME) {
+            performGlobalAction(GLOBAL_ACTION_HOME)
+            return
+        }
+        val targets = BlockPolicy.preferredRedirectTargets(app, usage, blocked)
+        if (root != null && targets.isNotEmpty()) {
+            try {
+                val node = InstagramSectionDetector.findRedirectNode(root, targets)
+                if (node != null) {
+                    val clicked = node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    node.recycle()
+                    if (clicked) return
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error redirecting Instagram", e)
+            }
+        }
+        performGlobalAction(GLOBAL_ACTION_BACK)
     }
 
     /**
@@ -554,6 +613,7 @@ class ReelsBlockAccessibilityService : AccessibilityService(), KoinComponent {
         meter.pendingOpens.forEach { (app, count) -> usage = usage.plusOpens(app, count) }
         meter.pendingTotal.forEach { (app, seconds) -> usage = usage.plusTotal(app, seconds) }
         meter.pendingShorts.forEach { (app, seconds) -> usage = usage.plusShorts(app, seconds) }
+        meter.pendingSections.forEach { (key, seconds) -> usage = usage.plusSection(key, seconds) }
         return usage
     }
 
@@ -577,9 +637,9 @@ class ReelsBlockAccessibilityService : AccessibilityService(), KoinComponent {
         if (system > have) meter.pendingTotal.merge(appName, system - have, Long::plus)
     }
 
-    private fun creditUsage(appName: String, shortsVisible: Boolean) {
+    private fun creditUsage(appName: String, shortsVisible: Boolean, sectionKey: String? = null) {
         val now = SystemClock.elapsedRealtime()
-        meter.credit(appName, shortsVisible, now)
+        meter.credit(appName, shortsVisible, now, sectionKey)
         if (now - lastFlushElapsed >= FLUSH_INTERVAL_MILLIS) flushUsage()
     }
 
@@ -589,19 +649,21 @@ class ReelsBlockAccessibilityService : AccessibilityService(), KoinComponent {
      */
     private fun flushUsage(final: Boolean = false) {
         lastFlushElapsed = SystemClock.elapsedRealtime()
-        val (total, shorts, opens) = meter.drain()
-        if (total.isEmpty() && shorts.isEmpty() && opens.isEmpty()) return
+        val (total, shorts, opens, sections) = meter.drain()
+        if (total.isEmpty() && shorts.isEmpty() && opens.isEmpty() && sections.isEmpty()) return
         // Fold into currentUsage right away so nothing is counted twice or lost while the
         // write is in flight.
         var merged = currentUsage
         total.forEach { (app, seconds) -> merged = merged.plusTotal(app, seconds) }
         shorts.forEach { (app, seconds) -> merged = merged.plusShorts(app, seconds) }
         opens.forEach { (app, count) -> merged = merged.plusOpens(app, count) }
+        sections.forEach { (key, seconds) -> merged = merged.plusSection(key, seconds) }
         currentUsage = merged
         val write: suspend () -> Unit = {
             opens.forEach { (app, count) -> dataStore.addOpens(app, count) }
             total.forEach { (app, seconds) -> dataStore.addTotalAppUsage(app, seconds) }
             shorts.forEach { (app, seconds) -> dataStore.addUsage(app, seconds) }
+            sections.forEach { (key, seconds) -> dataStore.addInstagramSectionUsage(key, seconds) }
         }
         // When the service is going away its scope is cancelled next, so the last seconds are written first.
         if (final) runCatching { runBlocking { write() } } else serviceScope.launch { write() }
@@ -1025,6 +1087,7 @@ class ReelsBlockAccessibilityService : AccessibilityService(), KoinComponent {
         private const val MAX_ADDRESS_BAR_SCAN_NODES = 40
         private const val MAX_INCOGNITO_SCAN_NODES = 150
         private const val DEEP_SCAN_INTERVAL_MILLIS = 2_000L
+        private const val REDIRECT_DEBOUNCE_MILLIS = 450L
         private const val MIN_EVENT_GAP_MILLIS = 150L
         private const val SCOPE_REFRESH_MILLIS = 30_000L
         private const val EPISODE_GAP_MILLIS = 8_000L
