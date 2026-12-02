@@ -30,7 +30,9 @@ data class BlockVerdict(
     val appName: String,
     val packageName: String,
     /** True when the whole app is blocked, false when only Reels/Shorts are. */
-    val wholeApp: Boolean = false
+    val wholeApp: Boolean = false,
+    /** The Instagram section that is blocked, when the block is about one section rather than the whole app. */
+    val blockedSection: InstagramSection? = null
 ) {
     val shouldBlock: Boolean get() = reason != BlockReason.NONE
 }
@@ -144,7 +146,43 @@ object BlockPolicy {
     fun extraRulesOn(app: App): Boolean = app.sessionLimitMinutes > 0 || app.opensDailyLimit > 0
 
     /** True when any rule at all is on for [app], so the service must listen to it. */
-    fun anyRuleOn(app: App): Boolean = wholeRuleOn(app) || shortsRuleOn(app) || extraRulesOn(app)
+    fun anyRuleOn(app: App): Boolean = wholeRuleOn(app) || shortsRuleOn(app) || anySectionRuleOn(app) || extraRulesOn(app)
+
+    /** Only Instagram can be limited section by section. */
+    fun supportsPartialSections(appName: String): Boolean = appName == "Instagram"
+
+    fun anySectionRuleOn(app: App): Boolean = supportsPartialSections(app.name) && app.sectionRules.isNotEmpty()
+
+    /** Reels follow the Reels/Shorts rule, Feed, Explore and Messages have their own, Profile has none. */
+    fun sectionRuleOn(app: App, section: InstagramSection): Boolean = when (section) {
+        InstagramSection.REELS -> shortsRuleOn(app)
+        InstagramSection.PROFILE -> false
+        else -> supportsPartialSections(app.name) && app.sectionRules.containsKey(section.key)
+    }
+
+    fun sectionLimitMinutes(app: App, section: InstagramSection): Int = when (section) {
+        InstagramSection.REELS -> app.dailyLimitMinutes
+        InstagramSection.PROFILE -> 0
+        else -> app.sectionRules[section.key] ?: 0
+    }
+
+    fun sectionSeconds(usage: DailyUsage, section: InstagramSection): Long = when (section) {
+        InstagramSection.REELS -> usage.instagramSeconds
+        InstagramSection.PROFILE -> 0L
+        else -> usage.instagramSectionSeconds[section.key] ?: 0L
+    }
+
+    /** True when [section] can be used right now under [app]'s rules, so a blocked section can be left for it. */
+    fun isSectionCurrentlyAllowed(section: InstagramSection, app: App, usage: DailyUsage, viaBrowser: Boolean = false): Boolean {
+        if (!app.blocked || section == InstagramSection.PROFILE || !sectionRuleOn(app, section)) return true
+        val allowed = usage.bonusSeconds(app.name, viaBrowser) + sectionLimitMinutes(app, section) * 60L
+        return allowed > 0L && sectionSeconds(usage, section) < allowed
+    }
+
+    /** Sections to move the user to, in order of preference, skipping [blocked] and any that are blocked too. */
+    fun preferredRedirectTargets(app: App, usage: DailyUsage, blocked: InstagramSection? = null, viaBrowser: Boolean = false): List<InstagramSection> =
+        listOf(InstagramSection.FEED, InstagramSection.MESSAGES, InstagramSection.PROFILE, InstagramSection.EXPLORE)
+            .filter { it != blocked && isSectionCurrentlyAllowed(it, app, usage, viaBrowser) }
 
     private fun limitLoosened(oldLimit: Int, newLimit: Int): Boolean = when {
         oldLimit <= 0 -> newLimit > 0
@@ -171,6 +209,13 @@ object BlockPolicy {
         if (shortsRuleOn(old)) {
             if (!shortsRuleOn(new)) return true
             if (limitLoosened(old.dailyLimitMinutes, new.dailyLimitMinutes)) return true
+        }
+        if (supportsPartialSections(old.name)) {
+            for (section in InstagramSection.CONFIGURABLE) {
+                if (sectionRuleOn(old, section) &&
+                    (!sectionRuleOn(new, section) || limitLoosened(sectionLimitMinutes(old, section), sectionLimitMinutes(new, section)))
+                ) return true
+            }
         }
         if (extraLimitLoosened(old.sessionLimitMinutes, new.sessionLimitMinutes)) return true
         if (old.sessionLimitMinutes > 0 && new.sessionBreakMinutes < old.sessionBreakMinutes) return true
@@ -241,7 +286,9 @@ object BlockPolicy {
         /** The user is on the app's website in a browser; [packageName] is then the browser. */
         viaBrowser: Boolean = false,
         /** Which app the browser page belongs to. */
-        appNameOverride: String? = null
+        appNameOverride: String? = null,
+        /** The Instagram section on screen, when it is known. */
+        instagramSection: InstagramSection? = null
     ): BlockVerdict {
         val appName = appNameOverride ?: TrackedPackages.displayName(packageName)
             ?: return BlockVerdict(BlockReason.NONE, "", packageName)
@@ -274,11 +321,19 @@ object BlockPolicy {
                 return BlockVerdict(BlockReason.TOTAL_LIMIT, appName, packageName, wholeApp = true)
             }
         }
-        if (shortsRuleOn(app) && shortsVisible) {
+        val reelsSection = if (appName == "Instagram") InstagramSection.REELS else null
+        if (shortsRuleOn(app) && (shortsVisible || (appName == "Instagram" && instagramSection == InstagramSection.REELS))) {
             val allowed = app.dailyLimitMinutes * 60L + bonus
-            if (allowed <= 0L) return BlockVerdict(BlockReason.SCHEDULE, appName, packageName)
+            if (allowed <= 0L) return BlockVerdict(BlockReason.SCHEDULE, appName, packageName, blockedSection = reelsSection)
             if (featureSeconds(usage, appName) >= allowed) {
-                return BlockVerdict(BlockReason.DAILY_LIMIT, appName, packageName)
+                return BlockVerdict(BlockReason.DAILY_LIMIT, appName, packageName, blockedSection = reelsSection)
+            }
+        }
+        if (appName == "Instagram" && instagramSection != null && instagramSection != InstagramSection.REELS && sectionRuleOn(app, instagramSection)) {
+            val allowed = sectionLimitMinutes(app, instagramSection) * 60L + bonus
+            if (allowed <= 0L) return BlockVerdict(BlockReason.SCHEDULE, appName, packageName, blockedSection = instagramSection)
+            if (sectionSeconds(usage, instagramSection) >= allowed) {
+                return BlockVerdict(BlockReason.DAILY_LIMIT, appName, packageName, blockedSection = instagramSection)
             }
         }
         return none

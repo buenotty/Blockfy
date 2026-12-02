@@ -179,6 +179,8 @@ class DataStoreManager(private val context: Context) {
 
     suspend fun addUsage(appName: String, seconds: Long) = updateToday { it.plusShorts(appName, seconds) }
 
+    suspend fun addInstagramSectionUsage(sectionKey: String, seconds: Long) = updateToday { it.plusSection(sectionKey, seconds) }
+
     suspend fun addTotalAppUsage(appName: String, seconds: Long) = updateToday { it.plusTotal(appName, seconds) }
 
     suspend fun grantException(appName: String, seconds: Long, browser: Boolean) =

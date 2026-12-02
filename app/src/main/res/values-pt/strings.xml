@@ -1002,4 +1002,21 @@
     <string name="whatsnew_56_a">Novos bloqueios do app inteiro: Discord, Reddit, Pinterest e Tumblr.</string>
     <string name="whatsnew_56_b">Um dia quebrado agora diz o motivo: recaída fica vermelha; regra afrouxada ou limite estourado fica amarelo.</string>
     <string name="whatsnew_55_a">O escudo agora pega buscas adultas digitadas em pedaços e bloqueia abas anônimas direito.</string>
+    <string name="instagram_section_explore_label">Explorar do Instagram</string>
+    <string name="instagram_section_explore">Explorar e Busca</string>
+    <string name="instagram_section_feed_label">Feed do Instagram</string>
+    <string name="instagram_section_feed">Feed (Início e Stories)</string>
+    <string name="instagram_section_messages_label">Mensagens do Instagram</string>
+    <string name="instagram_section_messages">Mensagens (Direct)</string>
+    <string name="instagram_section_profile_label">Perfil do Instagram</string>
+    <string name="partial_redirect_note_desc">Enquanto o app inteiro não estiver bloqueado, abrir uma seção bloqueada redireciona você automaticamente para Mensagens (se liberadas) ou para o Perfil.</string>
+    <string name="partial_redirect_note_title">Perfil, Salvos e Configurações continuam liberados</string>
+    <string name="rule_explore_desc">Bloqueia ou limita a aba Explorar e Busca.</string>
+    <string name="rule_feed_desc">Bloqueia ou limita o Feed inicial e Stories. Quando bloqueado, ao abrir o Instagram você é redirecionado para uma seção liberada.</string>
+    <string name="rule_messages_desc">Bloqueia ou limita as mensagens (Direct). Deixe sem regra para continuar usando mensagens com Feed e Reels bloqueados.</string>
+    <string name="summary_section_block">%1$s: bloqueado.</string>
+    <string name="summary_section_limit">%1$s: %2$d min/dia.</string>
+    <string name="toast_section_window_blocked">%1$s está em pausa agora.</string>
+    <string name="whatsnew_59_a">Bloqueie ou limite partes do Instagram separadamente: Feed e Stories, Explorar e Mensagens.</string>
+    <string name="whatsnew_59_b">Reels continuam com a regra própria, e o Perfil nunca é bloqueado.</string>
 </resources>

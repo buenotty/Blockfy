@@ -74,6 +74,7 @@ import com.buenotty.blockfy.R
 import com.buenotty.blockfy.datastore.AppSettings
 import com.buenotty.blockfy.datastore.DailyUsage
 import com.buenotty.blockfy.feature_monitor.BlockPolicy
+import com.buenotty.blockfy.feature_monitor.InstagramSection
 import com.buenotty.blockfy.feature_preferences.OverviewViewModel
 import com.buenotty.blockfy.feature_preferences.repository.models.App
 import com.buenotty.blockfy.feature_preferences.ui.composables.AppBrandIcon
@@ -170,6 +171,18 @@ private fun EditAppForm(
         mutableStateOf(saved.dailyLimitMinutes.takeIf { it > 0 } ?: DEFAULT_SHORTS_MINUTES)
     }
 
+    // Instagram only: one mode and one minutes value per section that has its own rule.
+    val sectionModes = InstagramSection.CONFIGURABLE.associateWith { section ->
+        rememberSaveable(saved.name, section.key) {
+            mutableStateOf(modeOf(BlockPolicy.sectionRuleOn(saved, section), BlockPolicy.sectionLimitMinutes(saved, section)))
+        }
+    }
+    val sectionMinutes = InstagramSection.CONFIGURABLE.associateWith { section ->
+        rememberSaveable(saved.name, section.key, "minutes") {
+            mutableStateOf(BlockPolicy.sectionLimitMinutes(saved, section).takeIf { it > 0 } ?: DEFAULT_SHORTS_MINUTES)
+        }
+    }
+
     var sessionOn by rememberSaveable(saved.name) { mutableStateOf(saved.sessionLimitMinutes > 0) }
     var sessionMinutes by rememberSaveable(saved.name) {
         mutableStateOf(saved.sessionLimitMinutes.takeIf { it > 0 } ?: DEFAULT_SESSION_MINUTES)
@@ -194,11 +207,21 @@ private fun EditAppForm(
         dailyLimitMinutes = if (shortsMode == RuleMode.LIMIT) shortsMinutes else 0,
         sessionLimitMinutes = if (sessionOn) sessionMinutes else 0,
         sessionBreakMinutes = if (sessionOn) breakMinutes else 0,
-        opensDailyLimit = if (opensOn) opensCount else 0
+        opensDailyLimit = if (opensOn) opensCount else 0,
+        sectionRules = if (!BlockPolicy.supportsPartialSections(saved.name)) saved.sectionRules else buildMap {
+            for (section in InstagramSection.CONFIGURABLE) {
+                when (sectionModes.getValue(section).value) {
+                    RuleMode.OFF -> Unit
+                    RuleMode.BLOCK -> put(section.key, 0)
+                    RuleMode.LIMIT -> put(section.key, sectionMinutes.getValue(section).value)
+                }
+            }
+        }
     )
     val dirty = draft != saved
     val minutesValid = (wholeMode != RuleMode.LIMIT || wholeMinutes in 1..MAX_MINUTES) &&
         (wholeOnly || shortsMode != RuleMode.LIMIT || shortsMinutes in 1..MAX_MINUTES) &&
+        InstagramSection.CONFIGURABLE.all { sectionModes.getValue(it).value != RuleMode.LIMIT || sectionMinutes.getValue(it).value in 1..MAX_MINUTES } &&
         (!sessionOn || (sessionMinutes in 1..MAX_MINUTES && breakMinutes in 1..MAX_MINUTES)) &&
         (!opensOn || opensCount in 1..MAX_OPENS)
 
@@ -351,6 +374,38 @@ private fun EditAppForm(
                     }
                 }
 
+                if (BlockPolicy.supportsPartialSections(saved.name)) {
+                    InstagramSection.CONFIGURABLE.forEach { section ->
+                        val (titleRes, descRes) = when (section) {
+                            InstagramSection.FEED -> R.string.instagram_section_feed to R.string.rule_feed_desc
+                            InstagramSection.EXPLORE -> R.string.instagram_section_explore to R.string.rule_explore_desc
+                            else -> R.string.instagram_section_messages to R.string.rule_messages_desc
+                        }
+                        val mode = sectionModes.getValue(section)
+                        val minutes = sectionMinutes.getValue(section)
+                        RuleCard(
+                            title = stringResource(titleRes),
+                            description = stringResource(descRes),
+                            mode = mode.value,
+                            allowOff = true,
+                            minutes = minutes.value,
+                            onModeChange = { mode.value = it },
+                            onMinutesChange = { minutes.value = it },
+                            onDone = { focusManager.clearFocus() },
+                            usedSeconds = BlockPolicy.sectionSeconds(usage, section),
+                            savedLimit = BlockPolicy.sectionLimitMinutes(saved, section),
+                            canReset = !locked,
+                            onReset = onResetUsage
+                        )
+                    }
+                    Text(stringResource(R.string.partial_redirect_note_title), style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        stringResource(R.string.partial_redirect_note_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
                 ExtraLimitsCard(
                     sessionOn = sessionOn,
                     sessionMinutes = sessionMinutes,
@@ -419,7 +474,7 @@ private fun RuleSummaryCard(draft: App, settings: AppSettings) {
     val lines = buildList {
         if (!draft.blocked) {
             add(stringResource(R.string.summary_off, name))
-        } else if (!wholeOn && !shortsOn) {
+        } else if (!wholeOn && !shortsOn && !BlockPolicy.anySectionRuleOn(draft)) {
             add(stringResource(R.string.summary_none, name))
         } else {
             if (wholeOn) {
@@ -438,6 +493,21 @@ private fun RuleSummaryCard(draft: App, settings: AppSettings) {
                     } else {
                         stringResource(R.string.summary_shorts_block, subject)
                     }
+                )
+            }
+            for (section in InstagramSection.CONFIGURABLE) {
+                if (!BlockPolicy.sectionRuleOn(draft, section)) continue
+                val label = stringResource(
+                    when (section) {
+                        InstagramSection.FEED -> R.string.instagram_section_feed_label
+                        InstagramSection.EXPLORE -> R.string.instagram_section_explore_label
+                        else -> R.string.instagram_section_messages_label
+                    }
+                )
+                val minutes = BlockPolicy.sectionLimitMinutes(draft, section)
+                add(
+                    if (minutes > 0) stringResource(R.string.summary_section_limit, label, minutes)
+                    else stringResource(R.string.summary_section_block, label)
                 )
             }
             add(

@@ -1002,4 +1002,21 @@
     <string name="whatsnew_56_a">New whole-app blocks: Discord, Reddit, Pinterest and Tumblr.</string>
     <string name="whatsnew_56_b">A broken day now says why: a relapse stays red; a loosened rule or passed limit shows yellow.</string>
     <string name="whatsnew_55_a">The shield now catches adult searches typed in pieces and blocks incognito tabs correctly.</string>
+    <string name="instagram_section_explore_label">Instagram Explore</string>
+    <string name="instagram_section_explore">Explore &amp; Search</string>
+    <string name="instagram_section_feed_label">Instagram Feed</string>
+    <string name="instagram_section_feed">Feed (Home &amp; Stories)</string>
+    <string name="instagram_section_messages_label">Instagram Messages</string>
+    <string name="instagram_section_messages">Messages (Direct)</string>
+    <string name="instagram_section_profile_label">Instagram Profile</string>
+    <string name="partial_redirect_note_desc">As long as the whole app is not blocked, opening a blocked section automatically redirects you to Messages (if allowed) or Profile.</string>
+    <string name="partial_redirect_note_title">Profile, Saved &amp; Settings stay accessible</string>
+    <string name="rule_explore_desc">Blocks or limits the Explore and Search tab.</string>
+    <string name="rule_feed_desc">Blocks or limits the Home feed and Stories. When blocked, opening Instagram redirects to an allowed section.</string>
+    <string name="rule_messages_desc">Blocks or limits Direct messages. Leave without a rule to keep messaging while Feed and Reels are blocked.</string>
+    <string name="summary_section_block">%1$s: blocked.</string>
+    <string name="summary_section_limit">%1$s: %2$d min/day.</string>
+    <string name="toast_section_window_blocked">%1$s is on pause right now.</string>
+    <string name="whatsnew_59_a">Block or limit parts of Instagram on their own: Feed and Stories, Explore and Messages.</string>
+    <string name="whatsnew_59_b">Reels keep their own rule, and Profile is never blocked.</string>
 </resources>

@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.buenotty.blockfy.R
 import com.buenotty.blockfy.feature_monitor.BlockPolicy
+import com.buenotty.blockfy.feature_monitor.InstagramSection
 import com.buenotty.blockfy.feature_monitor.BreakReason
 import com.buenotty.blockfy.feature_monitor.DayState
 import com.buenotty.blockfy.feature_monitor.StreakInfo
@@ -149,7 +150,7 @@ fun AppBlockCard(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    } else if (!wholeOn && !shortsOn) {
+                    } else if (!wholeOn && !shortsOn && !BlockPolicy.anySectionRuleOn(app)) {
                         Text(
                             text = stringResource(R.string.app_no_rule),
                             style = MaterialTheme.typography.bodyMedium,
@@ -173,6 +174,20 @@ fun AppBlockCard(
                         label = shortsFeatureLabel(app.name),
                         limitMinutes = app.dailyLimitMinutes,
                         usedSeconds = BlockPolicy.featureSeconds(usage, app.name)
+                    )
+                }
+                for (section in InstagramSection.CONFIGURABLE) {
+                    if (!BlockPolicy.sectionRuleOn(app, section)) continue
+                    RuleLine(
+                        label = stringResource(
+                            when (section) {
+                                InstagramSection.FEED -> R.string.instagram_section_feed_label
+                                InstagramSection.EXPLORE -> R.string.instagram_section_explore_label
+                                else -> R.string.instagram_section_messages_label
+                            }
+                        ),
+                        limitMinutes = BlockPolicy.sectionLimitMinutes(app, section),
+                        usedSeconds = BlockPolicy.sectionSeconds(usage, section)
                     )
                 }
             }
